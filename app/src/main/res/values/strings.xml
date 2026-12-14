@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yaz70 Bulut Yazıcı</string>
+    <string name="printer_service_label">Yaz70 Bulut Yazıcı</string>
+    <string name="printer_display_name">Mustafa Öğretmen Yazdırma Merkezi</string>
+    <string name="printer_description">Bulut PDF yazdırma kuyruğu (yaz70.onrender.com)</string>
+
+    <string name="hero_badge">Sanal Bulut Yazıcı</string>
+    <string name="hero_subtitle">Android Yazdır menüsünden PDF belgelerinizi doğrudan bulut kuyruğuna gönderin.</string>
+    <string name="printer_card_label">Sanal Yazıcı Adı</string>
+    <string name="printer_specs_a4">A4 • Dikey / Yatay</string>
+    <string name="printer_specs_color">Renkli &amp; Siyah-Beyaz</string>
+    <string name="printer_specs_dpi">300×300 DPI</string>
+
+    <string name="action_enable_print_service">Yazıcı Servisini Etkinleştir</string>
+    <string name="action_open_web_panel">Yazdırma Panelini Aç</string>
+    <string name="action_enable_notifications">Bildirimlere İzin Ver</string>
+
+    <string name="guide_section_title">Nasıl Kullanılır?</string>
+    <string name="guide_step_1_title">Yazıcı Servisini Açın</string>
+    <string name="guide_step_1_desc">Yukarıdaki \"Yazıcı Servisini Etkinleştir\" butonuna dokunun ve listeden Yaz70 Bulut Yazıcı servisini aktif hale getirin.</string>
+    <string name="guide_step_2_title">Herhangi Bir Belgeden Yazdır Deyin</string>
+    <string name="guide_step_2_desc">PDF, tarayıcı, belge veya fotoğraf uygulamasından Paylaş / Yazdır menüsünü açıp \"Mustafa Öğretmen Yazdırma Merkezi\" yazıcısını seçin.</string>
+    <string name="guide_step_3_title">Web Panelinden Yazdırın</string>
+    <string name="guide_step_3_desc">Belgeniz otomatik olarak bulut kuyruğuna aktarılır. yaz70.onrender.com panelini açarak çıktınızı alabilirsiniz.</string>
+
+    <string name="status_checking_service">Servis durumu kontrol ediliyor…</string>
+    <string name="status_service_ready">Android Yazdırma Ayarlarından servisi aktif edebilirsiniz</string>
+    <string name="status_service_enabled">Yazıcı servisi etkinleştirildi</string>
+    <string name="status_service_disabled">Yazıcı servisi henüz etkin değil</string>
+    <string name="status_notification_hint">Belge gönderim bildirimleri için izin verin</string>
+
+    <string name="print_upload_success">Belge Yazdırma Merkezine gönderildi!</string>
+    <string name="print_upload_error_prefix">Gönderim hatası: %1$s</string>
+    <string name="print_empty_document_error">PDF belgesi boş veya okunamadı.</string>
+    <string name="print_notification_channel_name">Yazdırma Bildirimleri</string>
+    <string name="print_notification_channel_desc">Belge gönderim durumu bildirimleri</string>
+    <string name="print_notification_title">Yaz70 Bulut Yazıcı</string>
+    <string name="print_notification_body">%1$s başarıyla Yazdırma Merkezine gönderildi.</string>
+
+    <string name="error_open_print_settings">Yazdırma ayarları açılamadı.</string>
+    <string name="error_open_web_panel">Web paneli açılamadı.</string>
+    <string name="cd_cloud_printer_icon">Yaz70 Bulut Yazıcı logosu</string>
+    <string name="cd_printer_settings">Android yazdırma ayarlarını aç</string>
+    <string name="cd_open_panel">Yaz70 web panelini tarayıcıda aç</string>
+    <string name="cd_service_status_icon">Yazıcı servisi durumu</string>
+</resources>

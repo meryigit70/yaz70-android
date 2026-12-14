@@ -1,0 +1,6 @@
+{
+  "name": "Yaz70 Bulut Yazıcı",
+  "description": "Android yazdır menüsünden PDF belgelerini Mustafa Öğretmen Yazdırma Merkezi bulut kuyruğuna gönderen sanal yazıcı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
