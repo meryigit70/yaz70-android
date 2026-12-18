@@ -1,8 +1,11 @@
 package com.example
 
 import com.example.data.FirestorePrintUploader
+import com.example.print.Yaz70PrintService
+import com.example.update.GitHubUpdateManager
 import java.util.Date
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +19,14 @@ class ExampleUnitTest {
   @Test
   fun normalizeDocumentName_preservesExistingPdfExtension() {
     assertEquals("DersNotu.PDF", FirestorePrintUploader.normalizeDocumentName("DersNotu.PDF"))
+  }
+
+  @Test
+  fun normalizeDocumentName_stripsPathTraversal() {
+    val sanitized = FirestorePrintUploader.normalizeDocumentName("../gizli/dosya")
+    assertFalse(sanitized.contains("/"))
+    assertFalse(sanitized.contains(".."))
+    assertTrue(sanitized.endsWith(".pdf"))
   }
 
   @Test
@@ -33,5 +44,21 @@ class ExampleUnitTest {
     assertEquals(600_000, chunks[0].length)
     assertEquals(600_000, chunks[1].length)
     assertEquals(150_000, chunks[2].length)
+  }
+
+  @Test
+  fun isNewerVersion_comparesSemanticTagsAccurately() {
+    assertTrue(GitHubUpdateManager.isNewerVersion("v1.0.5", "1.0.4"))
+    assertTrue(GitHubUpdateManager.isNewerVersion("v1.0.10", "1.0.9"))
+    assertTrue(GitHubUpdateManager.isNewerVersion("v1.0.1", "1.0"))
+    assertTrue(GitHubUpdateManager.isNewerVersion("v2.0.0", "1.9.99"))
+    assertFalse(GitHubUpdateManager.isNewerVersion("v1.0.4", "1.0.4"))
+    assertFalse(GitHubUpdateManager.isNewerVersion("v1.0.3", "1.0.4"))
+  }
+
+  @Test
+  fun printerIds_matchExpectedIdentifiers() {
+    assertEquals("yaz70_okul", Yaz70PrintService.PRINTER_ID_SCHOOL)
+    assertEquals("yaz70_ev", Yaz70PrintService.PRINTER_ID_HOME)
   }
 }

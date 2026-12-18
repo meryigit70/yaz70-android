@@ -1,11 +1,14 @@
-name: Build Yaz70 Debug APK
+name: Build & Release Yaz70 APK
 
 on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-apk:
+  build-and-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -17,6 +20,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Update versionCode and versionName in app/build.gradle.kts
+        run: |
+          RUN_NUM="${{ github.run_number }}"
+          VERSION_NAME="1.0.${RUN_NUM}"
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${RUN_NUM}/" app/build.gradle.kts
+          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${VERSION_NAME}\"/" app/build.gradle.kts
+          grep -E "versionCode|versionName" app/build.gradle.kts
 
       - name: Ensure debug.keystore exists
         run: |
@@ -46,9 +57,33 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
 
+      - name: Prepare versioned APK file
+        run: |
+          mkdir -p release-apk
+          APK_SOURCE=$(find app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
+          if [ -z "$APK_SOURCE" ]; then
+            echo "Debug APK not found!" >&2
+            exit 1
+          fi
+          cp "$APK_SOURCE" "release-apk/yaz70-bulut-yazici-v1.0.${{ github.run_number }}.apk"
+          ls -lh release-apk/
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: yaz70-bulut-yazici-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: yaz70-bulut-yazici-v1.0.${{ github.run_number }}
+          path: release-apk/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Yaz70 Bulut Yazıcı v1.0.${{ github.run_number }}
+          body: |
+            Otomatik sürüm derlemesi (v1.0.${{ github.run_number }}).
+            - Mustafa Öğretmen Yazdırma Merkezi & Ev Yazıcısı (Direkt Çıktı)
+            - Ev Yazıcı Köprüsü (Download/Yaz70_Ev/)
+            - Otomatik GitHub Güncelleme Sistemi
+          files: release-apk/*.apk
+          make_latest: true

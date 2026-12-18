@@ -34,8 +34,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Android system PrintService exposing "Mustafa Öğretmen Yazdırma Merkezi" as a virtual printer
- * that reads printed PDF bytes and uploads them directly to Firebase Firestore.
+ * Android system PrintService exposing two virtual printers:
+ * 1. `yaz70_okul` -> "Mustafa Öğretmen Yazdırma Merkezi" (`print_jobs`, status = "queue")
+ * 2. `yaz70_ev` -> "Ev Yazıcısı (Direkt Çıktı)" (`home_print_jobs`, status = "pending")
  */
 class Yaz70PrintService : PrintService() {
 
@@ -54,11 +55,22 @@ class Yaz70PrintService : PrintService() {
   }
 
   override fun onCreatePrinterDiscoverySession(): PrinterDiscoverySession {
-    val printerId = generatePrinterId(PRINTER_LOCAL_ID)
+    val schoolPrinterId = generatePrinterId(PRINTER_ID_SCHOOL)
+    val homePrinterId = generatePrinterId(PRINTER_ID_HOME)
+
     return Yaz70PrinterDiscoverySession(
-      printerId = printerId,
-      printerName = getString(R.string.printer_display_name),
-      printerDescription = getString(R.string.printer_description),
+      schoolPrinter =
+        VirtualPrinterConfig(
+          printerId = schoolPrinterId,
+          displayName = getString(R.string.printer_display_name),
+          description = getString(R.string.printer_description),
+        ),
+      homePrinter =
+        VirtualPrinterConfig(
+          printerId = homePrinterId,
+          displayName = getString(R.string.printer_home_display_name),
+          description = getString(R.string.printer_home_description),
+        ),
     )
   }
 
@@ -76,6 +88,7 @@ class Yaz70PrintService : PrintService() {
 
     val jobId = printJob.id
     val rawLabel = printJob.info.label
+    val isHomePrinter = printJob.info.printerId?.localId == PRINTER_ID_HOME
     val documentPfd = printJob.document.data
 
     if (documentPfd == null) {
@@ -83,6 +96,19 @@ class Yaz70PrintService : PrintService() {
       failJobOnMain(printJob, emptyError)
       return
     }
+
+    val targetCollection =
+      if (isHomePrinter) {
+        FirestorePrintUploader.COLLECTION_HOME_PRINT_JOBS
+      } else {
+        FirestorePrintUploader.COLLECTION_PRINT_JOBS
+      }
+    val initialStatus =
+      if (isHomePrinter) {
+        FirestorePrintUploader.STATUS_PENDING
+      } else {
+        FirestorePrintUploader.STATUS_QUEUE
+      }
 
     val uploadCoroutine =
       serviceScope.launch {
@@ -94,20 +120,31 @@ class Yaz70PrintService : PrintService() {
 
           val firestore = FirebaseProvider.getFirestore(applicationContext)
           val uploader = FirestorePrintUploader(firestore)
-          val uploaded = uploader.uploadPdf(rawJobName = rawLabel, pdfBytes = pdfBytes)
+          val uploaded =
+            uploader.uploadPdf(
+              rawJobName = rawLabel,
+              pdfBytes = pdfBytes,
+              collectionName = targetCollection,
+              initialStatus = initialStatus,
+            )
 
           withContext(Dispatchers.Main) {
             if (printJob.isStarted) {
               printJob.complete()
             }
-            val successMsg = getString(R.string.print_upload_success)
+            val successMsg =
+              if (isHomePrinter) {
+                getString(R.string.print_home_upload_success)
+              } else {
+                getString(R.string.print_upload_success)
+              }
             Toast.makeText(applicationContext, successMsg, Toast.LENGTH_LONG).show()
-            showCompletionNotification(uploaded.fileName)
+            showCompletionNotification(uploaded.fileName, isHomePrinter)
           }
         } catch (ce: CancellationException) {
           throw ce
         } catch (e: Exception) {
-          Log.e(TAG, "Failed to upload print job to Firestore", e)
+          Log.e(TAG, "Failed to upload print job to Firestore ($targetCollection)", e)
           val reason = e.localizedMessage?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
           withContext(Dispatchers.Main) {
             failJobOnMain(printJob, reason)
@@ -148,7 +185,7 @@ class Yaz70PrintService : PrintService() {
     }
   }
 
-  private fun showCompletionNotification(fileName: String) {
+  private fun showCompletionNotification(fileName: String, isHomePrinter: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val granted =
         ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -156,25 +193,43 @@ class Yaz70PrintService : PrintService() {
       if (!granted) return
     }
 
+    val bodyText =
+      if (isHomePrinter) {
+        getString(R.string.print_home_notification_body, fileName)
+      } else {
+        getString(R.string.print_notification_body, fileName)
+      }
+
     val notification =
       NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stat_cloud_print)
         .setContentTitle(getString(R.string.print_notification_title))
-        .setContentText(getString(R.string.print_notification_body, fileName))
+        .setContentText(bodyText)
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .setAutoCancel(true)
         .build()
 
-    NotificationManagerCompat.from(this).notify(fileName.hashCode(), notification)
+    NotificationManagerCompat.from(this).notify((fileName + isHomePrinter).hashCode(), notification)
   }
 
+  private data class VirtualPrinterConfig(
+    val printerId: PrinterId,
+    val displayName: String,
+    val description: String,
+  )
+
   private class Yaz70PrinterDiscoverySession(
-    private val printerId: PrinterId,
-    private val printerName: String,
-    private val printerDescription: String,
+    private val schoolPrinter: VirtualPrinterConfig,
+    private val homePrinter: VirtualPrinterConfig,
   ) : PrinterDiscoverySession() {
 
-    private fun buildPrinterInfo(): PrinterInfo {
+    private val printersById: Map<PrinterId, VirtualPrinterConfig> =
+      mapOf(
+        schoolPrinter.printerId to schoolPrinter,
+        homePrinter.printerId to homePrinter,
+      )
+
+    private fun buildPrinterInfo(config: VirtualPrinterConfig): PrinterInfo {
       val resolution300Dpi =
         PrintAttributes.Resolution(
           "yaz70_300dpi",
@@ -184,7 +239,7 @@ class Yaz70PrintService : PrintService() {
         )
 
       val capabilities =
-        PrinterCapabilitiesInfo.Builder(printerId)
+        PrinterCapabilitiesInfo.Builder(config.printerId)
           .addMediaSize(PrintAttributes.MediaSize.ISO_A4, true)
           .addMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape(), false)
           .addResolution(resolution300Dpi, true)
@@ -195,28 +250,32 @@ class Yaz70PrintService : PrintService() {
           .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
           .build()
 
-      return PrinterInfo.Builder(printerId, printerName, PrinterInfo.STATUS_IDLE)
-        .setDescription(printerDescription)
+      return PrinterInfo.Builder(config.printerId, config.displayName, PrinterInfo.STATUS_IDLE)
+        .setDescription(config.description)
         .setIconResourceId(R.mipmap.ic_launcher)
         .setCapabilities(capabilities)
         .build()
     }
 
+    private fun allPrinterInfos(): List<PrinterInfo> =
+      listOf(buildPrinterInfo(schoolPrinter), buildPrinterInfo(homePrinter))
+
     override fun onStartPrinterDiscovery(priorityList: List<PrinterId>) {
-      addPrinters(listOf(buildPrinterInfo()))
+      addPrinters(allPrinterInfos())
     }
 
     override fun onStopPrinterDiscovery() = Unit
 
     override fun onValidatePrinters(printerIds: List<PrinterId>) {
-      if (printerId in printerIds) {
-        addPrinters(listOf(buildPrinterInfo()))
+      val matched = printerIds.mapNotNull { printersById[it] }.map { buildPrinterInfo(it) }
+      if (matched.isNotEmpty()) {
+        addPrinters(matched)
       }
     }
 
     override fun onStartPrinterStateTracking(printerId: PrinterId) {
-      if (printerId == this.printerId) {
-        addPrinters(listOf(buildPrinterInfo()))
+      printersById[printerId]?.let { config ->
+        addPrinters(listOf(buildPrinterInfo(config)))
       }
     }
 
@@ -227,7 +286,8 @@ class Yaz70PrintService : PrintService() {
 
   companion object {
     private const val TAG = "Yaz70PrintService"
-    const val PRINTER_LOCAL_ID = "yaz70_mustafa_ogretmen_printer"
+    const val PRINTER_ID_SCHOOL = "yaz70_okul"
+    const val PRINTER_ID_HOME = "yaz70_ev"
     private const val NOTIFICATION_CHANNEL_ID = "yaz70_print_status"
   }
 }

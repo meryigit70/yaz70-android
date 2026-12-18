@@ -7,35 +7,42 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 data class UploadedPrintJob(
   val documentId: String,
   val fileName: String,
   val chunkCount: Int,
   val sizeBytes: Long,
+  val collectionName: String,
 )
 
 /**
  * Encodes printed PDF bytes to Base64, splits into 600,000-character chunks to stay well under
- * Firestore's 1 MB document limit, and writes to `print_jobs` and `print_jobs/{docId}/chunks`.
+ * Firestore's 1 MB document limit, and writes to the target Firestore collection (`print_jobs` or
+ * `home_print_jobs`) and its `chunks` subcollection.
  */
 class FirestorePrintUploader(private val firestore: FirebaseFirestore) {
 
-  suspend fun uploadPdf(rawJobName: String?, pdfBytes: ByteArray): UploadedPrintJob {
+  suspend fun uploadPdf(
+    rawJobName: String?,
+    pdfBytes: ByteArray,
+    collectionName: String = COLLECTION_PRINT_JOBS,
+    initialStatus: String = STATUS_QUEUE,
+  ): UploadedPrintJob {
     require(pdfBytes.isNotEmpty()) { "PDF verisi boş." }
 
     val normalizedName = normalizeDocumentName(rawJobName)
     val base64Content = Base64.encodeToString(pdfBytes, Base64.NO_WRAP)
     val chunks = splitIntoChunks(base64Content, CHUNK_CHAR_LIMIT)
 
-    val jobDocRef = firestore.collection(COLLECTION_PRINT_JOBS).document()
+    val jobDocRef = firestore.collection(collectionName).document()
     val chunksCollection = jobDocRef.collection(SUBCOLLECTION_CHUNKS)
 
-    // Upload all Base64 chunks first so the web panel immediately sees every chunk
-    // as soon as the parent document appears in `print_jobs` with status = "queue".
+    // Upload all Base64 chunks first so listeners (web panel or HomeBridgeService) immediately
+    // find every chunk once the parent job document appears.
     chunks.forEachIndexed { index, chunkData ->
       val chunkPayload =
         hashMapOf<String, Any>(
@@ -49,7 +56,7 @@ class FirestorePrintUploader(private val firestore: FirebaseFirestore) {
       hashMapOf<String, Any>(
         "name" to normalizedName,
         "type" to "pdf",
-        "status" to "queue",
+        "status" to initialStatus,
         "createdAt" to FieldValue.serverTimestamp(),
         "chunkCount" to chunks.size,
         "size" to pdfBytes.size.toLong(),
@@ -61,12 +68,19 @@ class FirestorePrintUploader(private val firestore: FirebaseFirestore) {
       fileName = normalizedName,
       chunkCount = chunks.size,
       sizeBytes = pdfBytes.size.toLong(),
+      collectionName = collectionName,
     )
   }
 
   companion object {
     const val COLLECTION_PRINT_JOBS = "print_jobs"
+    const val COLLECTION_HOME_PRINT_JOBS = "home_print_jobs"
     const val SUBCOLLECTION_CHUNKS = "chunks"
+
+    const val STATUS_QUEUE = "queue"
+    const val STATUS_PENDING = "pending"
+    const val STATUS_DOWNLOADED = "downloaded"
+
     const val CHUNK_CHAR_LIMIT = 600_000
 
     fun normalizeDocumentName(rawName: String?, now: Date = Date()): String {
@@ -74,6 +88,7 @@ class FirestorePrintUploader(private val firestore: FirebaseFirestore) {
         rawName
           ?.trim()
           ?.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+          ?.replace("..", "_")
           ?.trim()
           .orEmpty()
 
@@ -106,7 +121,7 @@ class FirestorePrintUploader(private val firestore: FirebaseFirestore) {
   }
 }
 
-private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
   addOnSuccessListener { result ->
     if (continuation.isActive) {
       continuation.resume(result)
