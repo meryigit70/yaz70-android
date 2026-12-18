@@ -38,6 +38,12 @@ android {
       keyAlias = "androiddebugkey"
       keyPassword = "android"
     }
+    create("yaz70Fixed") {
+      storeFile = file("yaz70.jks")
+      storePassword = "Yaz70FixedKey2026!"
+      keyAlias = "yaz70key"
+      keyPassword = "Yaz70FixedKey2026!"
+    }
   }
 
   buildTypes {
@@ -53,6 +59,14 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+    }
+    create("yaz70") {
+      initWith(getByName("debug"))
+      isCrunchPngs = false
+      isMinifyEnabled = false
+      isShrinkResources = false
+      signingConfig = signingConfigs.getByName("yaz70Fixed")
+      matchingFallbacks += listOf("debug", "release")
     }
   }
   compileOptions {

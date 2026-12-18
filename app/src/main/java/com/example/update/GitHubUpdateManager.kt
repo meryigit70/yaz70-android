@@ -147,17 +147,68 @@ object GitHubUpdateManager {
       if (!partFile.renameTo(finalFile)) {
         throw IOException("İndirilen APK dosyası hazırlanamadı.")
       }
+      if (!isValidApkArchive(finalFile)) {
+        finalFile.delete()
+        throw IOException("İndirilen dosya geçerli bir APK paketi değil.")
+      }
       finalFile
     }
+
+  fun isValidApkArchive(file: File): Boolean {
+    if (!file.exists() || file.length() < 4L) return false
+    return runCatching {
+      file.inputStream().use { input ->
+        val header = ByteArray(4)
+        val read = input.read(header)
+        read == 4 &&
+          header[0] == 0x50.toByte() &&
+          header[1] == 0x4B.toByte() &&
+          header[2] == 0x03.toByte() &&
+          header[3] == 0x04.toByte()
+      }
+    }.getOrDefault(false)
+  }
 
   fun createInstallApkIntent(context: Context, apkFile: File): Intent {
     val authority = "${BuildConfig.APPLICATION_ID}.fileprovider"
     val apkUri = FileProvider.getUriForFile(context, authority, apkFile)
-    return Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(apkUri, "application/vnd.android.package-archive")
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val installIntent =
+      Intent(Intent.ACTION_VIEW).apply {
+        addCategory(Intent.CATEGORY_DEFAULT)
+        setDataAndType(apkUri, "application/vnd.android.package-archive")
+        clipData = android.content.ClipData.newRawUri("apk", apkUri)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+
+    // Explicitly grant URI read permission to every resolved installer package (important on
+    // Huawei EMUI/HarmonyOS and Honor MagicOS Android 10-15 devices).
+    val resolvers =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.queryIntentActivities(
+          installIntent,
+          PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+        )
+      } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.queryIntentActivities(
+          installIntent,
+          PackageManager.MATCH_DEFAULT_ONLY,
+        )
+      }
+    for (resolveInfo in resolvers) {
+      val targetPackage = resolveInfo.activityInfo?.packageName ?: continue
+      runCatching {
+        context.grantUriPermission(
+          targetPackage,
+          apkUri,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+      }
     }
+
+    return installIntent
   }
 
   fun showUpdateNotification(context: Context, release: GitHubReleaseInfo) {

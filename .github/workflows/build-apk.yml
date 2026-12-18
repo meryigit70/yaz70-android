@@ -21,6 +21,29 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Ensure fixed keystore (app/yaz70.jks) exists
+        run: |
+          if [ ! -f app/yaz70.jks ]; then
+            echo "app/yaz70.jks bulunamadi, yeni sabit anahtar uretiliyor..."
+            keytool -genkeypair -v \
+              -keystore app/yaz70.jks \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias yaz70key \
+              -storepass "Yaz70FixedKey2026!" \
+              -keypass "Yaz70FixedKey2026!" \
+              -dname "CN=Yaz70, OU=App, O=Meryigit, L=Karaman, ST=Karaman, C=TR"
+
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -f app/yaz70.jks
+            git commit -m "chore: sabit imza anahtari eklendi [skip ci]"
+            git push
+          else
+            echo "Mevcut app/yaz70.jks sabit imza anahtari kullanilacak."
+          fi
+
       - name: Update versionCode and versionName in app/build.gradle.kts
         run: |
           RUN_NUM="${{ github.run_number }}"
@@ -29,46 +52,32 @@ jobs:
           sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${VERSION_NAME}\"/" app/build.gradle.kts
           grep -E "versionCode|versionName" app/build.gradle.kts
 
-      - name: Ensure debug.keystore exists
-        run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.3.1
 
-      - name: Build Debug APK
+      - name: Build Fixed-Signed APK
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug --stacktrace
+            ./gradlew assembleYaz70 --stacktrace
           else
-            gradle assembleDebug --stacktrace
+            gradle assembleYaz70 --stacktrace
           fi
 
       - name: Prepare versioned APK file
         run: |
           mkdir -p release-apk
-          APK_SOURCE=$(find app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
+          APK_SOURCE=$(find app/build/outputs/apk/yaz70 -maxdepth 1 -name "*.apk" | head -n 1)
           if [ -z "$APK_SOURCE" ]; then
-            echo "Debug APK not found!" >&2
+            echo "Fixed-signed APK not found!" >&2
             exit 1
           fi
           cp "$APK_SOURCE" "release-apk/yaz70-bulut-yazici-v1.0.${{ github.run_number }}.apk"
           ls -lh release-apk/
 
-      - name: Upload Debug APK Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: yaz70-bulut-yazici-v1.0.${{ github.run_number }}
@@ -81,9 +90,6 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Yaz70 Bulut Yazıcı v1.0.${{ github.run_number }}
           body: |
-            Otomatik sürüm derlemesi (v1.0.${{ github.run_number }}).
-            - Mustafa Öğretmen Yazdırma Merkezi & Ev Yazıcısı (Direkt Çıktı)
-            - Ev Yazıcı Köprüsü (Download/Yaz70_Ev/)
-            - Otomatik GitHub Güncelleme Sistemi
+            Otomatik sabit imzalı sürüm derlemesi (v1.0.${{ github.run_number }}).
           files: release-apk/*.apk
           make_latest: true

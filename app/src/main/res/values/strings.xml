@@ -60,6 +60,7 @@
 
     <string name="error_open_print_settings">Yazdırma ayarları açılamadı.</string>
     <string name="error_open_web_panel">Panel açılamadı.</string>
+    <string name="error_launch_apk_installer">Paket yükleyici başlatılamadı.</string>
     <string name="cd_cloud_printer_icon">Yaz70 Bulut Yazıcı logosu</string>
     <string name="cd_printer_settings">Yazdırma ayarlarını aç</string>
     <string name="cd_open_panel">Yazdırma panelini aç</string>

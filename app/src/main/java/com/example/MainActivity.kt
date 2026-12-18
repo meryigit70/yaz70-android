@@ -183,10 +183,22 @@ class MainActivity : ComponentActivity() {
             onStartUpdateDownload = {
               updateViewModel.startDownload(
                 context = this@MainActivity,
-                onDownloadFinished = { apkFile -> triggerInstallOrRequestPermission(apkFile) },
+                onDownloadFinished = { apkFile ->
+                  if (!triggerInstallOrRequestPermission(apkFile)) {
+                    scope.launch {
+                      snackbarHostState.showSnackbar(getString(R.string.error_launch_apk_installer))
+                    }
+                  }
+                },
               )
             },
-            onLaunchInstaller = { apkFile -> triggerInstallOrRequestPermission(apkFile) },
+            onLaunchInstaller = { apkFile ->
+              if (!triggerInstallOrRequestPermission(apkFile)) {
+                scope.launch {
+                  snackbarHostState.showSnackbar(getString(R.string.error_launch_apk_installer))
+                }
+              }
+            },
             onDismissUpdateDialog = { updateViewModel.dismissDialog() },
           )
         }
@@ -194,18 +206,30 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  private fun triggerInstallOrRequestPermission(apkFile: File) {
-    if (canInstallPackages()) {
+  private fun triggerInstallOrRequestPermission(apkFile: File): Boolean {
+    return if (canInstallPackages()) {
       updateViewModel.markAwaitingInstallPermission(false)
       launchApkInstaller(apkFile)
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       updateViewModel.markAwaitingInstallPermission(true)
-      val intent =
-        Intent(
-          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-          Uri.parse("package:$packageName"),
-        )
-      runCatching { startActivity(intent) }
+      try {
+        val intent =
+          Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:$packageName"),
+          )
+        startActivity(intent)
+        true
+      } catch (_: ActivityNotFoundException) {
+        try {
+          startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+          true
+        } catch (_: ActivityNotFoundException) {
+          false
+        }
+      }
+    } else {
+      launchApkInstaller(apkFile)
     }
   }
 
@@ -217,9 +241,14 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  private fun launchApkInstaller(apkFile: File) {
-    val installIntent = GitHubUpdateManager.createInstallApkIntent(this, apkFile)
-    runCatching { startActivity(installIntent) }
+  private fun launchApkInstaller(apkFile: File): Boolean {
+    return try {
+      val installIntent = GitHubUpdateManager.createInstallApkIntent(this, apkFile)
+      startActivity(installIntent)
+      true
+    } catch (_: Exception) {
+      false
+    }
   }
 
   private fun hasLegacyStoragePermissionIfNeeded(): Boolean {
