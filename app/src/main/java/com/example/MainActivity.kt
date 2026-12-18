@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
 
         var isUnlocked by remember { mutableStateOf(false) }
         var hasPromptedNotifications by remember { mutableStateOf(false) }
+        var isSyncingHomeJobs by remember { mutableStateOf(false) }
+        val manualSyncProcessingIds = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
 
         val notificationPermissionLauncher =
           rememberLauncherForActivityResult(
@@ -145,6 +147,7 @@ class MainActivity : ComponentActivity() {
         } else {
           Yaz70MainScreen(
             bridgeState = bridgeState,
+            isSyncingHomeJobs = isSyncingHomeJobs,
             updateState = updateState,
             snackbarHostState = snackbarHostState,
             onOpenPrintSettings = {
@@ -171,6 +174,45 @@ class MainActivity : ComponentActivity() {
               } else {
                 HomeBridgeStateHolder.setSavedEnabled(this@MainActivity, false)
                 HomeBridgeService.stop(this@MainActivity)
+              }
+            },
+            onSyncHomeJobsNow = {
+              if (!isSyncingHomeJobs) {
+                scope.launch {
+                  isSyncingHomeJobs = true
+                  try {
+                    val summary =
+                      com.example.bridge.HomeBridgeDownloader.forceScanPendingJobs(
+                        context = this@MainActivity,
+                        processingIds = manualSyncProcessingIds,
+                        onFileSaved = { savedName ->
+                          HomeBridgeStateHolder.recordDownload(savedName)
+                        },
+                        onError = { err ->
+                          val detail = err.localizedMessage?.takeIf { it.isNotBlank() } ?: err.javaClass.simpleName
+                          HomeBridgeStateHolder.recordError("Hata: $detail")
+                        },
+                      )
+                    if (HomeBridgeStateHolder.state.value.isRunning) {
+                      HomeBridgeService.syncNow(this@MainActivity)
+                    }
+                    val message =
+                      when {
+                        summary.firstError != null -> {
+                          val detail =
+                            summary.firstError.localizedMessage?.takeIf { it.isNotBlank() }
+                              ?: summary.firstError.javaClass.simpleName
+                          getString(R.string.bridge_sync_error, detail)
+                        }
+                        summary.downloadedFiles.isNotEmpty() ->
+                          getString(R.string.bridge_sync_downloaded_count, summary.downloadedFiles.size)
+                        else -> getString(R.string.bridge_sync_none_pending)
+                      }
+                    snackbarHostState.showSnackbar(message)
+                  } finally {
+                    isSyncingHomeJobs = false
+                  }
+                }
               }
             },
             onCheckForUpdates = {

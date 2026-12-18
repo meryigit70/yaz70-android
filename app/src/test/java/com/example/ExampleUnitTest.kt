@@ -70,4 +70,22 @@ class ExampleUnitTest {
     assertFalse(com.example.ui.PinValidator.isValid("17701"))
     assertFalse(com.example.ui.PinValidator.isValid(""))
   }
+
+  @Test
+  fun cleanBase64_stripsDataUriPrefixAndWhitespace() {
+    val raw = "  data:application/pdf;base64,JVBE\nRi0x\r\nLjQ=  "
+    assertEquals("JVBERi0xLjQ=", com.example.bridge.HomeBridgeDownloader.cleanBase64(raw))
+  }
+
+  @Test
+  fun sortChunksByIndex_ordersOutOfOrderChunksCorrectly() {
+    val unsorted =
+      listOf(
+        com.example.bridge.HomeBridgeDownloader.IndexedChunk(2, "CCC"),
+        com.example.bridge.HomeBridgeDownloader.IndexedChunk(0, "AAA"),
+        com.example.bridge.HomeBridgeDownloader.IndexedChunk(1, "BBB"),
+      )
+    val sorted = com.example.bridge.HomeBridgeDownloader.sortChunksByIndex(unsorted)
+    assertEquals("AAABBBCCC", sorted.joinToString("") { it.data })
+  }
 }

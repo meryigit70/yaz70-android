@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Print
@@ -70,11 +71,13 @@ import java.io.File
 @Composable
 fun Yaz70MainScreen(
   bridgeState: HomeBridgeUiState,
+  isSyncingHomeJobs: Boolean,
   updateState: UpdateUiState,
   snackbarHostState: SnackbarHostState,
   onOpenPrintSettings: () -> Unit,
   onOpenWebPanel: () -> Unit,
   onToggleHomeBridge: (Boolean) -> Unit,
+  onSyncHomeJobsNow: () -> Unit,
   onCheckForUpdates: () -> Unit,
   onStartUpdateDownload: () -> Unit,
   onLaunchInstaller: (File) -> Unit,
@@ -185,6 +188,45 @@ fun Yaz70MainScreen(
           isRunning = bridgeState.isRunning,
           onToggle = onToggleHomeBridge,
         )
+
+        // 3b. Bekleyen Ev Belgelerini Şimdi Çek (compact test/sync button)
+        OutlinedButton(
+          onClick = onSyncHomeJobsNow,
+          enabled = !isSyncingHomeJobs,
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sync_home_jobs_now_button"),
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+          colors =
+            ButtonDefaults.outlinedButtonColors(
+              containerColor = MaterialTheme.colorScheme.surface,
+              contentColor = MaterialTheme.colorScheme.primary,
+            ),
+          contentPadding = PaddingValues(horizontal = 16.dp),
+        ) {
+          if (isSyncingHomeJobs) {
+            CircularProgressIndicator(
+              modifier = Modifier.size(18.dp),
+              strokeWidth = 2.dp,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          } else {
+            Icon(
+              imageVector = Icons.Rounded.CloudDownload,
+              contentDescription = stringResource(R.string.cd_sync_home_jobs),
+              modifier = Modifier.size(19.dp),
+            )
+          }
+          Spacer(modifier = Modifier.width(10.dp))
+          Text(
+            text =
+              if (isSyncingHomeJobs) {
+                stringResource(R.string.action_syncing_home_jobs)
+              } else {
+                stringResource(R.string.action_sync_home_jobs_now)
+              },
+            style = MaterialTheme.typography.labelMedium,
+          )
+        }
 
         // 4. Güncellemeleri Denetle
         FilledTonalButton(

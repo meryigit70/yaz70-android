@@ -19,6 +19,12 @@
     <string name="action_checking_updates">Denetleniyor…</string>
 
     <string name="bridge_switch_label">Ev Yazıcı Köprüsü</string>
+    <string name="action_sync_home_jobs_now">Bekleyen Ev Belgelerini Şimdi Çek</string>
+    <string name="action_syncing_home_jobs">Belgeler çekiliyor…</string>
+    <string name="bridge_sync_downloaded_count">%1$d belge indirildi.</string>
+    <string name="bridge_sync_none_pending">Bekleyen belge bulunamadı.</string>
+    <string name="bridge_sync_error">Hata: %1$s</string>
+    <string name="cd_sync_home_jobs">Bekleyen ev belgelerini şimdi indir</string>
     <string name="bridge_notification_channel_name">Ev Yazıcı Köprüsü</string>
     <string name="bridge_notification_channel_desc">Ev Yazıcısı arka plan dinleyici servisi</string>
     <string name="bridge_notification_title">Ev Yazıcı Köprüsü Aktif</string>
