@@ -61,4 +61,13 @@ class ExampleUnitTest {
     assertEquals("yaz70_okul", Yaz70PrintService.PRINTER_ID_SCHOOL)
     assertEquals("yaz70_ev", Yaz70PrintService.PRINTER_ID_HOME)
   }
+
+  @Test
+  fun pinValidator_acceptsOnly1770() {
+    assertTrue(com.example.ui.PinValidator.isValid("1770"))
+    assertFalse(com.example.ui.PinValidator.isValid("0000"))
+    assertFalse(com.example.ui.PinValidator.isValid("177"))
+    assertFalse(com.example.ui.PinValidator.isValid("17701"))
+    assertFalse(com.example.ui.PinValidator.isValid(""))
+  }
 }

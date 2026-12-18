@@ -2,13 +2,13 @@ package com.example
 
 import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.bridge.HomeBridgeService
 import com.example.bridge.HomeBridgeStateHolder
-import com.example.ui.PrintServiceStatus
+import com.example.ui.PinLockScreen
 import com.example.ui.Yaz70MainScreen
 import com.example.ui.theme.Yaz70Theme
 import com.example.update.GitHubUpdateManager
@@ -45,11 +45,18 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+
+    // Block screenshots, screen recording, and Recents thumbnail previews.
+    window.setFlags(
+      WindowManager.LayoutParams.FLAG_SECURE,
+      WindowManager.LayoutParams.FLAG_SECURE,
+    )
+
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
 
-    // Restore HomeBridgeService if the user previously left it enabled.
+    // Restore HomeBridgeService silently in background if already enabled; unaffected by UI PIN lock.
     if (HomeBridgeStateHolder.isSavedEnabled(this) && !HomeBridgeStateHolder.state.value.isRunning) {
       if (hasLegacyStoragePermissionIfNeeded()) {
         HomeBridgeService.start(this)
@@ -65,17 +72,13 @@ class MainActivity : ComponentActivity() {
         val bridgeState by HomeBridgeStateHolder.state.collectAsStateWithLifecycle()
         val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
-        var serviceStatus by remember { mutableStateOf(checkPrintServiceStatus(this)) }
-        var hasNotificationPermission by remember {
-          mutableStateOf(isNotificationPermissionGranted(this))
-        }
+        var isUnlocked by remember { mutableStateOf(false) }
+        var hasPromptedNotifications by remember { mutableStateOf(false) }
 
         val notificationPermissionLauncher =
           rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
-          ) { granted ->
-            hasNotificationPermission = granted
-          }
+          ) { _ -> }
 
         val legacyStoragePermissionLauncher =
           rememberLauncherForActivityResult(
@@ -90,91 +93,103 @@ class MainActivity : ComponentActivity() {
             }
           }
 
-        // Automatically check GitHub Releases on app launch.
+        // Automatically check GitHub Releases on launch (dialog renders only once unlocked).
         LaunchedEffect(Unit) {
           updateViewModel.checkOnAppStart(this@MainActivity)
         }
 
+        // Ask Android 13+ notification permission once after first unlock if not yet granted.
+        LaunchedEffect(isUnlocked) {
+          if (
+            isUnlocked &&
+              !hasPromptedNotifications &&
+              Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+              ContextCompat.checkSelfPermission(
+                this@MainActivity,
+                Manifest.permission.POST_NOTIFICATIONS,
+              ) != PackageManager.PERMISSION_GRANTED
+          ) {
+            hasPromptedNotifications = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+          }
+
+          // If returning after granting unknown-app-sources permission and re-unlocking, launch installer.
+          if (isUnlocked) {
+            val currentUpdate = updateViewModel.uiState.value
+            val readyApk = currentUpdate.downloadedApkFile
+            if (
+              currentUpdate.awaitingInstallPermission &&
+                readyApk != null &&
+                readyApk.exists() &&
+                canInstallPackages()
+            ) {
+              updateViewModel.markAwaitingInstallPermission(false)
+              launchApkInstaller(readyApk)
+            }
+          }
+        }
+
+        // Re-lock whenever the app moves to background.
         DisposableEffect(lifecycleOwner) {
           val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-              serviceStatus = checkPrintServiceStatus(this@MainActivity)
-              hasNotificationPermission = isNotificationPermissionGranted(this@MainActivity)
-
-              // If user just returned from granting unknown-app-sources permission, resume install.
-              val currentUpdate = updateViewModel.uiState.value
-              val readyApk = currentUpdate.downloadedApkFile
-              if (
-                currentUpdate.awaitingInstallPermission &&
-                  readyApk != null &&
-                  readyApk.exists() &&
-                  canInstallPackages()
-              ) {
-                updateViewModel.markAwaitingInstallPermission(false)
-                launchApkInstaller(readyApk)
-              }
+            if (event == Lifecycle.Event.ON_STOP) {
+              isUnlocked = false
             }
           }
           lifecycleOwner.lifecycle.addObserver(observer)
           onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
 
-        Yaz70MainScreen(
-          serviceStatus = serviceStatus,
-          bridgeState = bridgeState,
-          updateState = updateState,
-          showNotificationPrompt =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission,
-          snackbarHostState = snackbarHostState,
-          onOpenPrintSettings = {
-            if (!openAndroidPrintSettings()) {
-              scope.launch {
-                snackbarHostState.showSnackbar(getString(R.string.error_open_print_settings))
+        if (!isUnlocked) {
+          PinLockScreen(onUnlocked = { isUnlocked = true })
+        } else {
+          Yaz70MainScreen(
+            bridgeState = bridgeState,
+            updateState = updateState,
+            snackbarHostState = snackbarHostState,
+            onOpenPrintSettings = {
+              if (!openAndroidPrintSettings()) {
+                scope.launch {
+                  snackbarHostState.showSnackbar(getString(R.string.error_open_print_settings))
+                }
               }
-            }
-          },
-          onOpenWebPanel = {
-            if (!openWebPanel()) {
-              scope.launch {
-                snackbarHostState.showSnackbar(getString(R.string.error_open_web_panel))
+            },
+            onOpenWebPanel = {
+              if (!openWebPanel()) {
+                scope.launch {
+                  snackbarHostState.showSnackbar(getString(R.string.error_open_web_panel))
+                }
               }
-            }
-          },
-          onToggleHomeBridge = { enabled ->
-            if (enabled) {
-              if (hasLegacyStoragePermissionIfNeeded()) {
-                HomeBridgeService.start(this@MainActivity)
+            },
+            onToggleHomeBridge = { enabled ->
+              if (enabled) {
+                if (hasLegacyStoragePermissionIfNeeded()) {
+                  HomeBridgeService.start(this@MainActivity)
+                } else {
+                  legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                }
               } else {
-                legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                HomeBridgeStateHolder.setSavedEnabled(this@MainActivity, false)
+                HomeBridgeService.stop(this@MainActivity)
               }
-            } else {
-              HomeBridgeStateHolder.setSavedEnabled(this@MainActivity, false)
-              HomeBridgeService.stop(this@MainActivity)
-            }
-          },
-          onCheckForUpdates = {
-            updateViewModel.checkForUpdates(
-              context = this@MainActivity,
-              isManual = true,
-              onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
-            )
-          },
-          onStartUpdateDownload = {
-            updateViewModel.startDownload(
-              context = this@MainActivity,
-              onDownloadFinished = { apkFile -> triggerInstallOrRequestPermission(apkFile) },
-            )
-          },
-          onLaunchInstaller = { apkFile ->
-            triggerInstallOrRequestPermission(apkFile)
-          },
-          onDismissUpdateDialog = { updateViewModel.dismissDialog() },
-          onRequestNotificationPermission = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-              notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-          },
-        )
+            },
+            onCheckForUpdates = {
+              updateViewModel.checkForUpdates(
+                context = this@MainActivity,
+                isManual = true,
+                onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+              )
+            },
+            onStartUpdateDownload = {
+              updateViewModel.startDownload(
+                context = this@MainActivity,
+                onDownloadFinished = { apkFile -> triggerInstallOrRequestPermission(apkFile) },
+              )
+            },
+            onLaunchInstaller = { apkFile -> triggerInstallOrRequestPermission(apkFile) },
+            onDismissUpdateDialog = { updateViewModel.dismissDialog() },
+          )
+        }
       }
     }
   }
@@ -238,29 +253,6 @@ class MainActivity : ComponentActivity() {
     } catch (_: ActivityNotFoundException) {
       false
     }
-  }
-
-  private fun isNotificationPermissionGranted(context: Context): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    } else {
-      true
-    }
-  }
-
-  private fun checkPrintServiceStatus(context: Context): PrintServiceStatus {
-    return runCatching {
-      val enabledServices =
-        Settings.Secure.getString(context.contentResolver, "enabled_print_services")
-          ?: return PrintServiceStatus.UNKNOWN
-      val expectedPrefix = "${context.packageName}/"
-      if (enabledServices.contains(expectedPrefix) || enabledServices.contains("Yaz70PrintService")) {
-        PrintServiceStatus.ENABLED
-      } else {
-        PrintServiceStatus.DISABLED
-      }
-    }.getOrDefault(PrintServiceStatus.UNKNOWN)
   }
 
   companion object {

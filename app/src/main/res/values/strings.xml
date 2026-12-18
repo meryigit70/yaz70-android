@@ -3,72 +3,50 @@
     <string name="app_name">Yaz70 Bulut Yazıcı</string>
     <string name="printer_service_label">Yaz70 Bulut Yazıcı</string>
     <string name="printer_display_name">Mustafa Öğretmen Yazdırma Merkezi</string>
-    <string name="printer_description">Bulut PDF yazdırma kuyruğu (yaz70.onrender.com)</string>
+    <string name="printer_description">Bulut PDF yazdırma kuyruğu</string>
     <string name="printer_home_display_name">Ev Yazıcısı (Direkt Çıktı)</string>
-    <string name="printer_home_description">Ev Yazıcı Köprüsü üzerinden doğrudan PDF aktarır</string>
+    <string name="printer_home_description">Ev Yazıcı Köprüsü</string>
 
-    <string name="hero_badge">Sanal Bulut Yazıcı</string>
-    <string name="hero_subtitle">Android Yazdır menüsünden PDF belgelerinizi okul kuyruğuna veya Ev Yazıcısına gönderin.</string>
-    <string name="printer_card_label">Kayıtlı Sanal Yazıcılar</string>
-    <string name="printer_school_tag">Okul Kuyruğu</string>
-    <string name="printer_home_tag">Ev Köprüsü</string>
-    <string name="printer_specs_a4">A4 • Dikey / Yatay</string>
-    <string name="printer_specs_color">Renkli &amp; Siyah-Beyaz</string>
-    <string name="printer_specs_dpi">300×300 DPI</string>
+    <string name="pin_prompt_title">PIN Kodunu Girin</string>
+    <string name="pin_error_wrong">Hatalı PIN</string>
+    <string name="cd_pin_lock_icon">Uygulama kilidi</string>
+    <string name="cd_pin_backspace">Son haneyi sil</string>
+    <string name="cd_pin_clear">Temizle</string>
 
     <string name="action_enable_print_service">Yazıcı Servisini Etkinleştir</string>
     <string name="action_open_web_panel">Yazdırma Panelini Aç</string>
     <string name="action_check_updates">Güncellemeleri Denetle</string>
-    <string name="action_checking_updates">Güncellemeler denetleniyor…</string>
-    <string name="action_enable_notifications">Bildirimlere İzin Ver</string>
+    <string name="action_checking_updates">Denetleniyor…</string>
 
-    <string name="bridge_card_title">Ev Yazıcı Köprüsü</string>
-    <string name="bridge_switch_label">Ev Yazıcı Köprüsü (Bu Cihazı Dinleyici Yap)</string>
-    <string name="bridge_card_desc">Aktifken ev kuyruğuna gelen PDF belgeleri anında Download/Yaz70_Ev/ klasörüne kaydedilir.</string>
-    <string name="bridge_status_active">Dinleme aktif • Yeni belgeler bekleniyor</string>
-    <string name="bridge_status_active_with_file">Dinleme aktif • Son: %1$s (%2$d belge)</string>
-    <string name="bridge_status_inactive">Dinleyici kapalı</string>
+    <string name="bridge_switch_label">Ev Yazıcı Köprüsü</string>
     <string name="bridge_notification_channel_name">Ev Yazıcı Köprüsü</string>
-    <string name="bridge_notification_channel_desc">Ev Yazıcısı belgelerini anlık dinleyen arka plan servisi</string>
+    <string name="bridge_notification_channel_desc">Ev Yazıcısı arka plan dinleyici servisi</string>
     <string name="bridge_notification_title">Ev Yazıcı Köprüsü Aktif</string>
-    <string name="bridge_notification_listening">Ev Yazıcısı (Direkt Çıktı) kuyruğu dinleniyor…</string>
+    <string name="bridge_notification_listening">Ev Yazıcısı kuyruğu dinleniyor…</string>
     <string name="bridge_notification_last_saved">Son indirilen: %1$s (%2$d belge)</string>
     <string name="bridge_notification_stop_action">Durdur</string>
     <string name="bridge_saved_notification_title">Ev Yazıcısı PDF Kaydedildi</string>
-    <string name="bridge_saved_notification_body">%1$s → Download/Yaz70_Ev/ klasörüne kaydedildi.</string>
-    <string name="bridge_storage_permission_required">Android 9 ve altında Download/Yaz70_Ev/ klasörüne yazmak için depolama izni gerekir.</string>
+    <string name="bridge_saved_notification_body">%1$s kaydedildi.</string>
+    <string name="bridge_storage_permission_required">Depolama izni gerekiyor.</string>
 
     <string name="update_channel_name">Uygulama Güncellemeleri</string>
-    <string name="update_channel_desc">Yeni Yaz70 Bulut Yazıcı sürümleri hakkında bildirimler</string>
+    <string name="update_channel_desc">Yeni sürüm bildirimleri</string>
     <string name="update_dialog_title">Yeni Güncelleme Mevcut (%1$s)</string>
     <string name="update_current_version_label">Mevcut: v%1$s</string>
     <string name="update_new_version_label">Yeni: %1$s</string>
-    <string name="update_default_notes">Performans iyileştirmeleri ve yeni özellikler içeren güncel sürüm hazır.</string>
+    <string name="update_default_notes">Yeni sürüm hazır.</string>
     <string name="update_action_now">Şimdi Güncelle</string>
     <string name="update_action_later">Daha Sonra</string>
     <string name="update_action_install">Yükleyiciyi Aç</string>
     <string name="update_downloading_status">İndiriliyor… %%%1$d</string>
-    <string name="update_downloading_indeterminate">APK indiriliyor…</string>
+    <string name="update_downloading_indeterminate">İndiriliyor…</string>
     <string name="update_up_to_date">Uygulama güncel (v%1$s).</string>
     <string name="update_check_error">Güncelleme kontrol edilemedi: %1$s</string>
     <string name="update_download_error">APK indirilemedi: %1$s</string>
-    <string name="update_install_permission_hint">APK kurulumu için bilinmeyen kaynaklara izin verin, ardından Yükleyiciyi Aç butonuna dokunun.</string>
+    <string name="update_install_permission_hint">Kurulum izni verip Yükleyiciyi Aç butonuna dokunun.</string>
     <string name="update_notification_title">Yeni Güncelleme Mevcut (%1$s)</string>
-    <string name="update_notification_body">Yaz70 Bulut Yazıcı uygulamasını güncellemek için dokunun.</string>
-    <string name="app_version_footer">Sürüm v%1$s</string>
-
-    <string name="guide_section_title">Nasıl Kullanılır?</string>
-    <string name="guide_step_1_title">Yazıcı Servisini Açın</string>
-    <string name="guide_step_1_desc">Yukarıdaki \"Yazıcı Servisini Etkinleştir\" butonuna dokunun ve listeden Yaz70 Bulut Yazıcı servisini aktif hale getirin.</string>
-    <string name="guide_step_2_title">Hedef Yazıcıyı Seçip Yazdırın</string>
-    <string name="guide_step_2_desc">PDF veya belge uygulamasından Yazdır menüsünü açın; okul için \"Mustafa Öğretmen Yazdırma Merkezi\", ev için \"Ev Yazıcısı (Direkt Çıktı)\" seçeneğini kullanın.</string>
-    <string name="guide_step_3_title">Panelden veya Ev Köprüsünden Alın</string>
-    <string name="guide_step_3_desc">Okul belgeleri yaz70.onrender.com paneline düşer; Ev Yazıcısı belgeleri dinleyici açık cihazın Download/Yaz70_Ev/ klasörüne otomatik iner.</string>
-
-    <string name="status_service_ready">Android Yazdırma Ayarlarından servisi aktif edebilirsiniz</string>
-    <string name="status_service_enabled">Yazıcı servisi etkinleştirildi</string>
-    <string name="status_service_disabled">Yazıcı servisi henüz etkin değil</string>
-    <string name="status_notification_hint">Yazdırma, köprü ve güncelleme bildirimleri için izin verin</string>
+    <string name="update_notification_body">Güncellemek için dokunun.</string>
+    <string name="app_version_footer">v%1$s</string>
 
     <string name="print_upload_success">Belge Yazdırma Merkezine gönderildi!</string>
     <string name="print_home_upload_success">Belge Ev Yazıcısı kuyruğuna gönderildi!</string>
@@ -81,11 +59,10 @@
     <string name="print_home_notification_body">%1$s başarıyla Ev Yazıcısı kuyruğuna gönderildi.</string>
 
     <string name="error_open_print_settings">Yazdırma ayarları açılamadı.</string>
-    <string name="error_open_web_panel">Web paneli açılamadı.</string>
+    <string name="error_open_web_panel">Panel açılamadı.</string>
     <string name="cd_cloud_printer_icon">Yaz70 Bulut Yazıcı logosu</string>
-    <string name="cd_printer_settings">Android yazdırma ayarlarını aç</string>
-    <string name="cd_open_panel">Yaz70 web panelini tarayıcıda aç</string>
-    <string name="cd_check_updates">GitHub üzerinden uygulama güncellemelerini denetle</string>
-    <string name="cd_home_bridge_icon">Ev Yazıcı Köprüsü dinleyici durumu</string>
-    <string name="cd_service_status_icon">Yazıcı servisi durumu</string>
+    <string name="cd_printer_settings">Yazdırma ayarlarını aç</string>
+    <string name="cd_open_panel">Yazdırma panelini aç</string>
+    <string name="cd_check_updates">Güncellemeleri denetle</string>
+    <string name="cd_home_bridge_icon">Ev Yazıcı Köprüsü</string>
 </resources>
